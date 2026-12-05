@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d0e12">
+  <title>Test CPS — hebert</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0d0e12;--panel:#15171e;--border:#292c37;--text:#f4f3f8;--muted:#9295a4;--purple:#a78bfa;--mint:#68e0ba}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 70% 0,#35245155,transparent 45%),var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;display:grid;place-items:center;padding:24px}.wrap{width:min(100%,560px)}a{color:var(--purple);text-decoration:none}.back{display:inline-block;margin-bottom:18px;color:var(--muted)}.back:hover{color:var(--text)}.card{padding:26px;border:1px solid var(--border);border-radius:24px;background:#15171eee;box-shadow:0 24px 80px #0005}h1{margin:0;font-size:26px}.lead{margin:6px 0 20px;color:var(--muted)}.settings{display:flex;align-items:center;gap:12px;margin-bottom:16px;color:var(--muted)}select{padding:9px 12px;border:1px solid var(--border);border-radius:10px;background:#20222b;color:var(--text);font:inherit}.target{width:100%;min-height:230px;border:1px solid #a78bfa55;border-radius:18px;background:linear-gradient(145deg,#a78bfa1b,#68e0ba0b);color:var(--text);font:inherit;cursor:pointer;touch-action:manipulation;user-select:none;display:grid;place-content:center;gap:6px;text-align:center}.target:hover{border-color:var(--purple)}.target:disabled{cursor:default}.target strong{font-size:28px}.target span{color:var(--muted)}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}.stat{padding:13px;border:1px solid var(--border);border-radius:14px;background:#0d0e12;text-align:center}.stat b{display:block;color:var(--mint);font-size:23px;font-variant-numeric:tabular-nums}.stat span{color:var(--muted);font-size:12px}.history{margin-top:20px}.history h2{font-size:15px;margin:0 0 8px}.history p{margin:0;color:var(--muted);font-size:13px}.history ol{margin:0;padding-left:22px;color:var(--muted);font-size:14px}.history li{padding:2px 0}.clear{margin-top:10px;padding:7px 10px;border:1px solid var(--border);border-radius:9px;background:transparent;color:var(--muted);cursor:pointer}@media(max-width:440px){.card{padding:20px}.target{min-height:190px}}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <a class="back" href="./">← Wszystkie narzędzia</a>
+    <section class="card">
+      <h1>Test CPS</h1>
+      <p class="lead">Sprawdź, ile razy klikniesz w ciągu wybranego czasu.</p>
+      <label class="settings" for="duration">Czas testu
+        <select id="duration"><option value="5">5 sekund</option><option value="10" selected>10 sekund</option><option value="15">15 sekund</option><option value="30">30 sekund</option></select>
+      </label>
+      <button class="target" id="target" type="button"><strong id="instruction">Kliknij, aby rozpocząć</strong><span>Możesz też użyć spacji</span></button>
+      <div class="stats" aria-live="polite">
+        <div class="stat"><b id="clicks">0</b><span>KLIKNIĘCIA</span></div>
+        <div class="stat"><b id="timer">10.0</b><span>POZOSTAŁO (S)</span></div>
+        <div class="stat"><b id="cps">0.00</b><span>KLIKÓW / S</span></div>
+      </div>
+      <section class="history"><h2>Ostatnie wyniki</h2><p id="empty">Brak zapisanych wyników.</p><ol id="history"></ol><button class="clear" id="clear" type="button">Wyczyść wyniki</button></section>
+    </section>
+  </main>
+<script>
+  const target=document.querySelector('#target'),durationSelect=document.querySelector('#duration'),instruction=document.querySelector('#instruction');
+  const clicksEl=document.querySelector('#clicks'),timerEl=document.querySelector('#timer'),cpsEl=document.querySelector('#cps');
+  const historyEl=document.querySelector('#history'),emptyEl=document.querySelector('#empty');
+  let clicks=0,remaining=Number(durationSelect.value),endAt=0,timer=null,state='idle';
+  function showTime(value){timerEl.textContent=value.toFixed(1);}
+  function saveScore(score,seconds){let scores=[];try{scores=JSON.parse(localStorage.getItem('hebert-cps-scores')||'[]');if(!Array.isArray(scores))scores=[];}catch{}scores.unshift({score,seconds,date:new Date().toLocaleDateString()});scores=scores.slice(0,5);try{localStorage.setItem('hebert-cps-scores',JSON.stringify(scores));}catch{}renderHistory(scores);}
+  function renderHistory(scores){historyEl.replaceChildren();emptyEl.hidden=scores.length>0;for(const item of scores){const li=document.createElement('li');li.textContent=`${item.score.toFixed(2)} CPS · ${item.seconds} s · ${item.date}`;historyEl.append(li);}}
+  function finish(){if(state!=='running')return;state='done';clearInterval(timer);remaining=0;showTime(0);cpsEl.textContent=(clicks/Number(durationSelect.value)).toFixed(2);instruction.textContent=`Koniec! ${clicks} kliknięć`;target.disabled=true;saveScore(Number(cpsEl.textContent),Number(durationSelect.value));}
+  function start(){if(state!=='idle')return;state='running';clicks=0;remaining=Number(durationSelect.value);endAt=Date.now()+remaining*1000;clicksEl.textContent='0';cpsEl.textContent='0.00';target.disabled=false;instruction.textContent='Klikaj jak najszybciej!';timer=setInterval(()=>{remaining=Math.max(0,(endAt-Date.now())/1000);showTime(remaining);if(remaining<=0)finish();},50);}
+  target.addEventListener('click',()=>{if(state==='idle')start();if(state!=='running')return;clicks++;clicksEl.textContent=String(clicks);cpsEl.textContent=(clicks/Math.max(.01,(Number(durationSelect.value)-remaining))).toFixed(2);});
+  durationSelect.addEventListener('change',()=>{if(state!=='running'){remaining=Number(durationSelect.value);showTime(remaining);}});
+  document.addEventListener('keydown',event=>{if(event.code==='Space'&&event.target!==durationSelect){event.preventDefault();target.click();}});
+  document.querySelector('#clear').addEventListener('click',()=>{try{localStorage.removeItem('hebert-cps-scores');}catch{}renderHistory([]);});
+  target.disabled=false;showTime(remaining);try{const saved=JSON.parse(localStorage.getItem('hebert-cps-scores')||'[]');renderHistory(Array.isArray(saved)?saved:[]);}catch{renderHistory([]);}
+</script>
+</body>
+</html>
